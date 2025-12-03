@@ -63,3 +63,4 @@ A API sobe em `http://localhost:3000` (ajuste conforme `PORT`).
 ## Notas
 - JWT Bearer obrigatório para rotas protegidas; admins são reconhecidos por `ADMIN_EMAILS`.
 - Não há migrations ou create tables: o banco deve existir previamente.
+"# ApiGenFicha"  
