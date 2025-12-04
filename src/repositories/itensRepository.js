@@ -1,14 +1,35 @@
-import { query } from "../db/index.js";
+import { query, transaction } from "../db/index.js";
 
 export async function listItens() {
-  const sql = "SELECT * FROM item ORDER BY nome ASC";
+  const sql = `
+    SELECT
+      i.id,
+      i.nome,
+      i.descricao,
+      s.id as sistema_id,
+      s.nome as sistema_nome
+    FROM item i
+    LEFT JOIN sistemaitem si ON i.id = si.idItem
+    LEFT JOIN sistema s ON si.idSistema = s.id
+    ORDER BY i.nome ASC, s.nome ASC
+  `;
   return query(sql);
 }
 
 export async function findItemById(id) {
-  const sql = "SELECT * FROM item WHERE id = ? LIMIT 1";
-  const rows = await query(sql, [id]);
-  return rows[0];
+  const sql = `
+    SELECT
+      i.id,
+      i.nome,
+      i.descricao,
+      s.id as sistema_id,
+      s.nome as sistema_nome
+    FROM item i
+    LEFT JOIN sistemaitem si ON i.id = si.idItem
+    LEFT JOIN sistema s ON si.idSistema = s.id
+    WHERE i.id = ?
+  `;
+  return query(sql, [id]);
 }
 
 export async function searchItensByName(nome, limit = 20) {
@@ -16,13 +37,13 @@ export async function searchItensByName(nome, limit = 20) {
   return query(sql, [`%${nome}%`, Number(limit)]);
 }
 
-export async function createItem({ nome, descricao, idAtributo }) {
-  const sql = "INSERT INTO item (nome, descricao, idAtributo) VALUES (?, ?, ?)";
-  const result = await query(sql, [nome, descricao, idAtributo || null]);
+export async function createItem({ nome, descricao }) {
+  const sql = "INSERT INTO item (nome, descricao) VALUES (?, ?)";
+  const result = await query(sql, [nome, descricao]);
   return findItemById(result.insertId);
 }
 
-export async function updateItem(id, { nome, descricao, idAtributo }) {
+export async function updateItem(id, { nome, descricao }) {
   const fields = [];
   const params = [];
 
@@ -34,10 +55,6 @@ export async function updateItem(id, { nome, descricao, idAtributo }) {
     fields.push("descricao = ?");
     params.push(descricao);
   }
-  if (idAtributo !== undefined) {
-    fields.push("idAtributo = ?");
-    params.push(idAtributo || null);
-  }
 
   if (!fields.length) return findItemById(id);
 
@@ -47,7 +64,11 @@ export async function updateItem(id, { nome, descricao, idAtributo }) {
   return findItemById(id);
 }
 
-export async function deleteItem(id) {
-  const sql = "DELETE FROM item WHERE id = ?";
-  await query(sql, [id]);
+export async function deleteItemAndAssociations(id) {
+  return transaction(async (conn) => {
+    // First, delete all associations in the junction table
+    await conn.execute("DELETE FROM sistemaitem WHERE idItem = ?", [id]);
+    // Then, delete the item itself
+    await conn.execute("DELETE FROM item WHERE id = ?", [id]);
+  });
 }

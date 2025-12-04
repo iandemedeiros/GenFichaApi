@@ -1,14 +1,35 @@
-import { query } from "../db/index.js";
+import { query, transaction } from "../db/index.js";
 
 export async function listHabilidades() {
-  const sql = "SELECT * FROM habilidade ORDER BY nome ASC";
+  const sql = `
+    SELECT
+      h.id,
+      h.nome,
+      h.descricao,
+      s.id as sistema_id,
+      s.nome as sistema_nome
+    FROM habilidade h
+    LEFT JOIN sistemahabilidade sh ON h.id = sh.idHabilidade
+    LEFT JOIN sistema s ON sh.idSistema = s.id
+    ORDER BY h.nome ASC, s.nome ASC
+  `;
   return query(sql);
 }
 
 export async function findHabilidadeById(id) {
-  const sql = "SELECT * FROM habilidade WHERE id = ? LIMIT 1";
-  const rows = await query(sql, [id]);
-  return rows[0];
+  const sql = `
+    SELECT
+      h.id,
+      h.nome,
+      h.descricao,
+      s.id as sistema_id,
+      s.nome as sistema_nome
+    FROM habilidade h
+    LEFT JOIN sistemahabilidade sh ON h.id = sh.idHabilidade
+    LEFT JOIN sistema s ON sh.idSistema = s.id
+    WHERE h.id = ?
+  `;
+  return query(sql, [id]);
 }
 
 export async function searchHabilidadesByName(nome, limit = 20) {
@@ -44,7 +65,11 @@ export async function updateHabilidade(id, { nome, descricao }) {
   return findHabilidadeById(id);
 }
 
-export async function deleteHabilidade(id) {
-  const sql = "DELETE FROM habilidade WHERE id = ?";
-  await query(sql, [id]);
+export async function deleteHabilidadeAndAssociations(id) {
+  return transaction(async (conn) => {
+    // First, delete all associations in the junction table
+    await conn.execute("DELETE FROM sistemahabilidade WHERE idHabilidade = ?", [id]);
+    // Then, delete the habilidade itself
+    await conn.execute("DELETE FROM habilidade WHERE id = ?", [id]);
+  });
 }

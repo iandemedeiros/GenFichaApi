@@ -4,20 +4,49 @@ import {
   searchHabilidadesByName,
   createHabilidade,
   updateHabilidade,
-  deleteHabilidade,
+  deleteHabilidadeAndAssociations,
 } from "../repositories/habilidadesRepository.js";
+import { AppError } from "./AppError.js";
+
+function groupSistemasByHabilidade(rows) {
+  if (!rows || rows.length === 0) {
+    return [];
+  }
+
+  const habilidadesMap = new Map();
+
+  rows.forEach((row) => {
+    if (!habilidadesMap.has(row.id)) {
+      habilidadesMap.set(row.id, {
+        id: row.id,
+        nome: row.nome,
+        descricao: row.descricao,
+        sistemas: [],
+      });
+    }
+
+    if (row.sistema_id) {
+      habilidadesMap.get(row.id).sistemas.push({
+        id: row.sistema_id,
+        nome: row.sistema_nome,
+      });
+    }
+  });
+
+  return Array.from(habilidadesMap.values());
+}
 
 export async function listarHabilidades() {
-  return listHabilidades();
+  const habilidades = await listHabilidades();
+  return groupSistemasByHabilidade(habilidades);
 }
 
 export async function obterHabilidade(id) {
-  const habilidade = await findHabilidadeById(id);
-  if (!habilidade) {
-    const error = new Error("Habilidade não encontrada");
-    error.status = 404;
-    throw error;
+  const habilidadeRows = await findHabilidadeById(id);
+  if (habilidadeRows.length === 0) {
+    throw new AppError("Habilidade não encontrada", 404);
   }
+  const [habilidade] = groupSistemasByHabilidade(habilidadeRows);
   return habilidade;
 }
 
@@ -26,25 +55,25 @@ export async function buscarHabilidades(nome, limit) {
 }
 
 export async function criarHabilidade(data) {
-  return createHabilidade(data);
+  const habilidadeRows = await createHabilidade(data);
+  const [novaHabilidade] = groupSistemasByHabilidade(habilidadeRows);
+  return novaHabilidade;
 }
 
 export async function atualizarHabilidade(id, data) {
-  const habilidade = await findHabilidadeById(id);
-  if (!habilidade) {
-    const error = new Error("Habilidade não encontrada");
-    error.status = 404;
-    throw error;
+  const habilidadeExistente = await findHabilidadeById(id);
+  if (habilidadeExistente.length === 0) {
+    throw new AppError("Habilidade não encontrada para atualização", 404);
   }
-  return updateHabilidade(id, data);
+  const updatedHabilidadeRows = await updateHabilidade(id, data);
+  const [habilidade] = groupSistemasByHabilidade(updatedHabilidadeRows);
+  return habilidade;
 }
 
 export async function removerHabilidade(id) {
-  const habilidade = await findHabilidadeById(id);
-  if (!habilidade) {
-    const error = new Error("Habilidade não encontrada");
-    error.status = 404;
-    throw error;
+  const habilidadeExistente = await findHabilidadeById(id);
+  if (habilidadeExistente.length === 0) {
+    throw new AppError("Habilidade não encontrada para remoção", 404);
   }
-  await deleteHabilidade(id);
+  await deleteHabilidadeAndAssociations(id);
 }

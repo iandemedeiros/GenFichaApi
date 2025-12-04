@@ -41,7 +41,6 @@ router.post(
     [Segments.BODY]: Joi.object({
       nome: Joi.string().min(2).max(150).required(),
       descricao: Joi.string().allow("", null).optional(),
-      idAtributo: Joi.number().integer().allow(null).optional(),
     }),
   }),
   criar
@@ -56,7 +55,6 @@ router.put(
     [Segments.BODY]: Joi.object({
       nome: Joi.string().min(2).max(150).optional(),
       descricao: Joi.string().allow("", null).optional(),
-      idAtributo: Joi.number().integer().allow(null).optional(),
     }).min(1),
   }),
   atualizar

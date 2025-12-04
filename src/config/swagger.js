@@ -49,6 +49,16 @@ const schemas = {
       id: { type: "integer" },
       nome: { type: "string" },
       descricao: { type: "string" },
+      sistemas: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "integer" },
+            nome: { type: "string" },
+          },
+        },
+      },
     },
   },
   Habilidade: {
@@ -57,6 +67,16 @@ const schemas = {
       id: { type: "integer" },
       nome: { type: "string" },
       descricao: { type: "string" },
+      sistemas: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "integer" },
+            nome: { type: "string" },
+          },
+        },
+      },
     },
   },
   Item: {
@@ -65,8 +85,29 @@ const schemas = {
       id: { type: "integer" },
       nome: { type: "string" },
       descricao: { type: "string" },
-      idAtributo: { type: "integer", nullable: true },
+      sistemas: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "integer" },
+            nome: { type: "string" },
+          },
+        },
+      },
     },
+  },
+  AssociateBody: {
+    type: "object",
+    description: "Apenas um dos IDs deve ser enviado.",
+    properties: {
+      idMagia: { type: "integer" },
+      idHabilidade: { type: "integer" },
+      idItem: { type: "integer" },
+    },
+    example: {
+      idMagia: 1
+    }
   },
 };
 
@@ -313,7 +354,7 @@ const paths = {
     post: {
       tags: ["Magias"],
       security: bearer,
-      summary: "Cria magia (admin)",
+      summary: "Cria magia e retorna o objeto criado (admin)",
       requestBody: {
         required: true,
         content: {
@@ -329,7 +370,13 @@ const paths = {
           },
         },
       },
-      responses: { 201: { description: "Criada" } },
+      responses: {
+        201: {
+          description: "Criada",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/Magia" } } },
+        },
+        403: { description: "Acesso negado" },
+      },
     },
   },
   "/api/magias/buscar": {
@@ -388,7 +435,7 @@ const paths = {
     post: {
       tags: ["Habilidades"],
       security: bearer,
-      summary: "Cria habilidade (admin)",
+      summary: "Cria habilidade e retorna o objeto criado (admin)",
       requestBody: {
         required: true,
         content: {
@@ -404,7 +451,13 @@ const paths = {
           },
         },
       },
-      responses: { 201: { description: "Criada" } },
+      responses: {
+        201: {
+          description: "Criada",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/Habilidade" } } },
+        },
+        403: { description: "Acesso negado" },
+      },
     },
   },
   "/api/habilidades/buscar": {
@@ -463,7 +516,7 @@ const paths = {
     post: {
       tags: ["Itens"],
       security: bearer,
-      summary: "Cria item (admin)",
+      summary: "Cria item e retorna o objeto criado (admin)",
       requestBody: {
         required: true,
         content: {
@@ -480,7 +533,13 @@ const paths = {
           },
         },
       },
-      responses: { 201: { description: "Criado" } },
+      responses: {
+        201: {
+          description: "Criado",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/Item" } } },
+        },
+        403: { description: "Acesso negado" },
+      },
     },
   },
   "/api/itens/buscar": {
@@ -531,28 +590,124 @@ const paths = {
       responses: { 204: { description: "Removido" } },
     },
   },
-  "/api/sistemas/{id}/magias": {
+  "/api/sistemas/{idSistema}/magias": {
     get: {
       tags: ["Ligações"],
       summary: "Magias do sistema",
-      parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+      parameters: [{ name: "idSistema", in: "path", required: true, schema: { type: "integer" } }],
       responses: { 200: { description: "OK" } },
     },
+    post: {
+      tags: ["Ligações"],
+      summary: "Associa uma magia a um sistema (admin)",
+      security: bearer,
+      parameters: [{ name: "idSistema", in: "path", required: true, schema: { type: "integer" } }],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/AssociateBody" },
+            examples: {
+              default: {
+                value: { idMagia: 1 },
+              },
+            },
+          },
+        },
+      },
+      responses: { 201: { description: "Associada" }, 403: { description: "Acesso negado" } },
+    },
   },
-  "/api/sistemas/{id}/habilidades": {
+  "/api/sistemas/{idSistema}/magias/{idMagia}": {
+    delete: {
+      tags: ["Ligações"],
+      summary: "Desassocia uma magia de um sistema (admin)",
+      security: bearer,
+      parameters: [
+        { name: "idSistema", in: "path", required: true, schema: { type: "integer" } },
+        { name: "idMagia", in: "path", required: true, schema: { type: "integer" } },
+      ],
+      responses: { 204: { description: "Desassociada" }, 403: { description: "Acesso negado" } },
+    },
+  },
+  "/api/sistemas/{idSistema}/habilidades": {
     get: {
       tags: ["Ligações"],
       summary: "Habilidades do sistema",
-      parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+      parameters: [{ name: "idSistema", in: "path", required: true, schema: { type: "integer" } }],
       responses: { 200: { description: "OK" } },
     },
+    post: {
+      tags: ["Ligações"],
+      summary: "Associa uma habilidade a um sistema (admin)",
+      security: bearer,
+      parameters: [{ name: "idSistema", in: "path", required: true, schema: { type: "integer" } }],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/AssociateBody" },
+            examples: {
+              default: {
+                value: { idHabilidade: 1 },
+              },
+            },
+          },
+        },
+      },
+      responses: { 201: { description: "Associada" }, 403: { description: "Acesso negado" } },
+    },
   },
-  "/api/sistemas/{id}/itens": {
+  "/api/sistemas/{idSistema}/habilidades/{idHabilidade}": {
+    delete: {
+      tags: ["Ligações"],
+      summary: "Desassocia uma habilidade de um sistema (admin)",
+      security: bearer,
+      parameters: [
+        { name: "idSistema", in: "path", required: true, schema: { type: "integer" } },
+        { name: "idHabilidade", in: "path", required: true, schema: { type: "integer" } },
+      ],
+      responses: { 204: { description: "Desassociada" }, 403: { description: "Acesso negado" } },
+    },
+  },
+  "/api/sistemas/{idSistema}/itens": {
     get: {
       tags: ["Ligações"],
       summary: "Itens do sistema",
-      parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+      parameters: [{ name: "idSistema", in: "path", required: true, schema: { type: "integer" } }],
       responses: { 200: { description: "OK" } },
+    },
+    post: {
+      tags: ["Ligações"],
+      summary: "Associa um item a um sistema (admin)",
+      security: bearer,
+      parameters: [{ name: "idSistema", in: "path", required: true, schema: { type: "integer" } }],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/AssociateBody" },
+            examples: {
+              default: {
+                value: { idItem: 1 },
+              },
+            },
+          },
+        },
+      },
+      responses: { 201: { description: "Associado" }, 403: { description: "Acesso negado" } },
+    },
+  },
+  "/api/sistemas/{idSistema}/itens/{idItem}": {
+    delete: {
+      tags: ["Ligações"],
+      summary: "Desassocia um item de um sistema (admin)",
+      security: bearer,
+      parameters: [
+        { name: "idSistema", in: "path", required: true, schema: { type: "integer" } },
+        { name: "idItem", in: "path", required: true, schema: { type: "integer" } },
+      ],
+      responses: { 204: { description: "Desassociado" }, 403: { description: "Acesso negado" } },
     },
   },
 };

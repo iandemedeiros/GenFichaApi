@@ -1,14 +1,35 @@
-import { query } from "../db/index.js";
+import { query, transaction } from "../db/index.js";
 
 export async function listMagias() {
-  const sql = "SELECT * FROM magia ORDER BY nome ASC";
+  const sql = `
+    SELECT
+      m.id,
+      m.nome,
+      m.descricao,
+      s.id as sistema_id,
+      s.nome as sistema_nome
+    FROM magia m
+    LEFT JOIN sistemamagia sm ON m.id = sm.idMagia
+    LEFT JOIN sistema s ON sm.idSistema = s.id
+    ORDER BY m.nome ASC, s.nome ASC
+  `;
   return query(sql);
 }
 
 export async function findMagiaById(id) {
-  const sql = "SELECT * FROM magia WHERE id = ? LIMIT 1";
-  const rows = await query(sql, [id]);
-  return rows[0];
+  const sql = `
+    SELECT
+      m.id,
+      m.nome,
+      m.descricao,
+      s.id as sistema_id,
+      s.nome as sistema_nome
+    FROM magia m
+    LEFT JOIN sistemamagia sm ON m.id = sm.idMagia
+    LEFT JOIN sistema s ON sm.idSistema = s.id
+    WHERE m.id = ?
+  `;
+  return query(sql, [id]);
 }
 
 export async function searchMagiasByName(nome, limit = 20) {
@@ -43,7 +64,11 @@ export async function updateMagia(id, { nome, descricao }) {
   return findMagiaById(id);
 }
 
-export async function deleteMagia(id) {
-  const sql = "DELETE FROM magia WHERE id = ?";
-  await query(sql, [id]);
+export async function deleteMagiaAndAssociations(id) {
+  return transaction(async (conn) => {
+    // First, delete all associations in the junction table
+    await conn.execute("DELETE FROM sistemamagia WHERE idMagia = ?", [id]);
+    // Then, delete the magic itself
+    await conn.execute("DELETE FROM magia WHERE id = ?", [id]);
+  });
 }
